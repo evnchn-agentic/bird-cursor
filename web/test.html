@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>running</title>
+<pre id="out"></pre>
+<script type="module">
+// Open this page through a web server. It says "ok" or "FAILED" in the title.
+import * as bird from './bird.js';
+const W = 1400, H = 900, SIZE = 48, results = [];
+const check = (name, good, detail) => results.push(`${good ? 'ok    ' : 'FAILED'} ${name}: ${detail}`);
+const go = (x, y) => bird.point(x, y, 0, 0, W, H);
+bird.setSize(SIZE);
+
+// As the pointer, the beak tip must be on the click point in every pose.
+bird.setLeads(true);
+let worst = 0, x = 700, y = 450;
+const modes = new Set();
+for (let i = 0; i < 1500; i++) {
+  const fast = i % 300 < 60 ? 60 : i % 300 < 150 ? 3 : 0;
+  x = Math.min(W, Math.max(0, x + (Math.random() - 0.4) * fast));
+  y = Math.min(H, Math.max(0, y + (Math.random() - 0.5) * fast));
+  if (x === W) x = 0;
+  go(x, y);
+  if (i % 50 === 0) bird.press(i % 100 === 0);
+  bird.step(1 / 60);
+  modes.add(bird.bird.mode);
+  worst = Math.max(worst, bird.tipError());
+}
+bird.press(false);
+check('beak tip on the click point', worst < 0.1, `${worst.toFixed(4)} px off at most`);
+check('it flew, landed and stood', modes.size === 3, [...modes].join(', '));
+
+// As a follower, it must arrive near the pointer, not on it, wherever the pointer is.
+bird.setLeads(false);
+let nearest = Infinity, farthest = 0;
+for (const [px, py] of [[700, 450], [5, 5], [W - 2, 5], [5, H - 2], [W - 2, H - 2], [700, 300], [712, 306], [100, 450]]) {
+  go(px, py);
+  for (let i = 0; i < 240; i++) bird.step(1 / 60);
+  const [bx, by] = bird.frame(), far = Math.hypot(bx - px, by - py);
+  nearest = Math.min(nearest, far);
+  farthest = Math.max(farthest, far);
+}
+check('it comes to the pointer', nearest > 5 && farthest < SIZE * 1.8, `${nearest.toFixed(0)} to ${farthest.toFixed(0)} px away`);
+
+document.title = results.some(r => r.startsWith('FAILED')) ? 'FAILED' : 'ok';
+document.getElementById('out').textContent = results.join('\n');
+</script>
