@@ -33,6 +33,12 @@ python3 -m http.server -d web
 
 Open http://localhost:8000. The checks are at http://localhost:8000/test.html.
 
+## Is it really 10%?
+
+For the computer, no. On a MacBook Air with an M4, an awake bird keeps about a third of one processor core busy, but slowly: 0.2 to 0.35 W for processor and graphics together. In an hour that is 0.4% to 0.7% of what the battery holds. This was measured with a scripted pointer and the screen off, so it leaves out the work macOS does to put the bird on the screen.
+
+For your hand, measure it: http://localhost:8000/aim.html is a 3-minute test. You click 234 dots with the arrow and with the bird, and it says how much slower the bird makes you, and how sure it is. By the formula in a [1993 study](https://www.yorku.ca/mack/CHI93b.html) of pointers that lag behind the hand, 10% on these dots would take about 23 ms of extra delay. The bird's own delay has not been measured.
+
 ## Add your own bird
 
 Birds are themes in [`web/themes.js`](web/themes.js): a list of colours, a body shape, and two small functions that paint the head and the body. Copy one, change it, and look at it in the browser. It appears on the page and in the app's menu by itself; run `./build.sh` again for the app.

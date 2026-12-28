@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does the bird slow you down?</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; min-height: 100vh; font: 17px/1.5 system-ui, sans-serif; overflow: hidden; user-select: none; }
+main { max-width: 34rem; margin: 0 auto; padding: 2rem 1.25rem; }
+button { font: inherit; padding: .5rem 1rem; min-height: 44px; }
+td, th { text-align: left; padding: .25rem 1.25rem .25rem 0; font-weight: 400; }
+th { opacity: .7; }
+.bird { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 1; }
+.bird canvas, .bird img { position: absolute; }
+.bird i { display: none; }
+.leads, .leads * { cursor: none !important; }
+.testing main, .arrow .bird { display: none; }
+#target { position: fixed; border-radius: 50%; background: #1f6fd6; transform: translate(-50%, -50%); }
+#left { position: fixed; left: 0; right: 0; bottom: 1rem; text-align: center; opacity: .7; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="start">
+  <h1>Does the bird slow you down?</h1>
+  <p>Click each blue dot as soon as you can. There are 234 dots, about 3 minutes. The pointer changes between the arrow, the bird following the arrow, and the bird as the pointer. If something interrupts you, press Esc to do that round again.</p>
+  <p>Use a mouse or trackpad. If the Bird Cursor app is running, hide its bird first.</p>
+  <p id="small" hidden>This window is too small. Make it at least 560 by 560.</p>
+  <button>Start</button>
+</main>
+<main id="result" hidden>
+  <h1 id="headline"></h1>
+  <table><tbody id="rows"></tbody></table>
+  <p id="note"></p>
+  <button onclick="location.reload()">Again</button>
+</main>
+<div id="target" hidden></div>
+<div id="left" hidden></div>
+<script type="module">
+import * as bird from './bird.js';
+import { slower, typical, misses } from './aim.js';
+const $ = id => document.getElementById(id), root = document.documentElement, element = document.querySelector('.bird');
+const NAMES = { arrow: 'Arrow', follows: 'Bird follows the pointer', leads: 'Bird is the pointer' };
+
+// Rings of 13 dots, each jump going to the far side. [distance, dot size] in pixels. Every ring is done with every pointer, twice.
+// The order starts at random and the second time runs backwards, so practice and tiredness favour no pointer much.
+const RINGS = [[440, 60], [440, 24], [200, 20]], DOTS = 13;
+const pointers = Object.keys(NAMES), order = pointers.map(p => [Math.random(), p]).sort().map(([, p]) => p), turn = i => order.map((_, k) => order[(k + i) % 3]);
+const first = RINGS.flatMap((ring, i) => turn(i).map(pointer => ({ ring, pointer, id: `${i}a` })));
+const rounds = [...first, ...first.toReversed().map(r => ({ ...r, id: r.id.replace('a', 'b') }))];
+
+let trials = [], round = 0, dot = 0, missed = 0, shownAt = 0;
+root.className = 'arrow';
+const testing = () => root.classList.contains('testing');
+const small = () => innerWidth < 560 || innerHeight < 560;
+
+function show() {
+  const { ring: [distance, size], pointer } = rounds[round];
+  const angle = Math.PI * 2 * ((dot * 7) % DOTS) / DOTS;
+  if (dot === 0) {
+    root.className = `testing ${pointer}`;
+    bird.setLeads(pointer === 'leads');
+  }
+  Object.assign($('target').style, { width: `${size}px`, height: `${size}px`, left: `${innerWidth / 2 + Math.cos(angle) * distance / 2}px`, top: `${innerHeight / 2 + Math.sin(angle) * distance / 2}px` });
+  $('left').textContent = `${rounds.length * DOTS - round * DOTS - dot} to go`;
+}
+
+function click(event) {
+  if (event.button !== 0) return;
+  const { ring: [, size], pointer, id } = rounds[round], box = $('target').getBoundingClientRect();
+  if (Math.hypot(event.clientX - box.x - size / 2, event.clientY - box.y - size / 2) > size / 2) { missed++; return; }
+  // The first dot of a round only brings the hand to the start.
+  if (dot > 0) trials.push({ pointer, round: id, dot, ms: event.timeStamp - shownAt, misses: missed });
+  shownAt = event.timeStamp;
+  missed = 0;
+  if (++dot === DOTS) { dot = 0; round++; }
+  if (round < rounds.length) show(); else finish();
+}
+
+// After an interruption the round starts again, so that the time away counts for no pointer.
+function redo() {
+  if (!testing()) return;
+  const { pointer, id } = rounds[round];
+  trials = trials.filter(t => t.pointer !== pointer || t.round !== id);
+  dot = missed = 0;
+  show();
+}
+
+function finish() {
+  removeEventListener('pointerdown', click);
+  root.className = 'arrow';
+  $('target').hidden = $('left').hidden = $('start').hidden = true;
+  $('result').hidden = false;
+  const say = ({ percent, low, high }) => low > 0 ? `${percent.toFixed(0)}% slower` : high < 0 ? `${(-percent).toFixed(0)}% faster` : 'no clear difference';
+  const range = ({ low, high }) => `between ${low.toFixed(0)}% and ${high.toFixed(0)}%`;
+  const scores = Object.fromEntries(['follows', 'leads'].map(p => [p, slower(trials, p)]));
+  $('headline').textContent = `The bird as the pointer: ${say(scores.leads)}`;
+  $('rows').innerHTML = '<tr><th></th><th>typical time per dot</th><th>compared with the arrow</th><th>missed clicks</th></tr>' + pointers.map(p => {
+    return `<tr><td>${NAMES[p]}</td><td>${(typical(trials, p) / 1000).toFixed(2)} s</td><td>${p === 'arrow' ? '' : `${say(scores[p])} (${range(scores[p])})`}</td><td>${misses(trials, p)}</td></tr>`;
+  }).join('');
+  $('note').textContent = 'The time runs until the dot is hit, so a miss costs time too. More than zero percent means slower. This is one person on one computer: run it again to see how much it moves.';
+  window.scores = scores;
+}
+
+document.querySelector('#start button').onclick = event => {
+  if (small()) { $('small').hidden = false; return; }
+  event.currentTarget.blur();
+  $('target').hidden = $('left').hidden = false;
+  show();
+  addEventListener('pointerdown', click);
+};
+
+addEventListener('keydown', e => { if (e.key === 'Escape') redo(); });
+addEventListener('contextmenu', e => { if (testing()) e.preventDefault(); });
+for (const name of ['blur', 'resize']) addEventListener(name, redo);
+addEventListener('pointermove', e => bird.point(e.clientX, e.clientY));
+addEventListener('pointerdown', e => bird.press(true));
+for (const name of ['pointerup', 'pointercancel', 'blur']) addEventListener(name, () => bird.press(false));
+requestAnimationFrame(function next() {
+  if (!root.classList.contains('arrow')) {          // nothing is drawn during the arrow's rounds
+    const at = bird.frame();
+    if (at) element.style.transform = `translate(${at[0]}px, ${at[1]}px)`;
+  }
+  requestAnimationFrame(next);
+});
+</script>
+</body>
+</html>
