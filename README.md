@@ -10,6 +10,8 @@
 
 A small bird for your Mac. The clips show the real bird on a mock-up screen.
 
+**As the pointer, the bird can cost you far more than 10%.** In a 30-second aiming test, its author hit 29 of 52 targets with the bird as the pointer and 45 with the bird following the arrow. That was one run each, pointer first, so practice may explain part of it, and it used an earlier version with a different bird. If you need to aim well, let it follow.
+
 ## Build and run
 
 You need macOS 14 or later and Apple's command line tools (`xcode-select --install`).
