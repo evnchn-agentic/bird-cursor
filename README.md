@@ -2,6 +2,8 @@
 
 **Are you ready to trade 10% efficiency for 100% cuteness?**
 
+If your agents are fast, your mouse can afford to be slow.
+
 ![A dialog asks the question. The pointer clicks Yes and turns into a tree sparrow.](gifs/hello.gif)
 
 | It follows your pointer | Or it is your pointer | Leave it alone and it sleeps |
